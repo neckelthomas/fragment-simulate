@@ -1,0 +1,20 @@
+// Public API — importable when used as a library
+export {
+  BalanceEngine,
+  type SimulationResult,
+  type BalanceSnapshot,
+  extractEntryTypes,
+  extractAccountTree,
+  buildAccountTypeMap,
+  getDefaultCurrency,
+  formatAccountTree,
+  formatEntryType,
+  evaluateExpression,
+  fillParams,
+  type LedgerAccountType,
+  type ExtractedEntryType,
+  type ExtractedLine,
+  type ExtractedCondition,
+  type AccountNode,
+  type AccountTypeMap,
+} from './engine/index.js';

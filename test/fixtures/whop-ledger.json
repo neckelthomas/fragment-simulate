@@ -1,0 +1,1060 @@
+{
+  "key": "whop-ledger",
+  "name": "Whop Marketplace Ledger",
+  "chartOfAccounts": {
+    "defaultCurrency": { "code": "USD" },
+    "defaultCurrencyMode": "single",
+    "accounts": [
+      {
+        "key": "assets",
+        "type": "asset",
+        "children": [
+          { "key": "psp-settlements", "template": true },
+          { "key": "fbo-account" },
+          { "key": "platform-treasury" },
+          { "key": "funds-in-transit", "template": true }
+        ]
+      },
+      {
+        "key": "liabilities",
+        "type": "liability",
+        "children": [
+          {
+            "key": "sellers",
+            "template": true,
+            "currencyMode": "multi",
+            "consistencyConfig": { "ownBalanceUpdates": "strong" },
+            "children": [
+              { "key": "available" },
+              { "key": "pending" },
+              { "key": "reserved" },
+              { "key": "dispute-hold" }
+            ]
+          },
+          {
+            "key": "affiliates",
+            "template": true,
+            "currencyMode": "multi",
+            "children": [
+              { "key": "available" },
+              { "key": "pending" }
+            ]
+          },
+          {
+            "key": "buyers",
+            "template": true,
+            "currencyMode": "multi",
+            "consistencyConfig": { "ownBalanceUpdates": "strong" },
+            "children": [
+              { "key": "available" }
+            ]
+          },
+          {
+            "key": "parents",
+            "template": true,
+            "currencyMode": "multi",
+            "consistencyConfig": { "ownBalanceUpdates": "strong" },
+            "children": [
+              { "key": "available" },
+              { "key": "pending" },
+              { "key": "reserved" }
+            ]
+          },
+          {
+            "key": "pool-accounts",
+            "template": true,
+            "children": [
+              { "key": "available" }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "income",
+        "type": "income",
+        "children": [
+          { "key": "processing-fees" },
+          { "key": "application-fees" },
+          { "key": "withdrawal-fees" },
+          { "key": "instant-payout-fees" },
+          { "key": "withdrawal-markup-fees" },
+          { "key": "dispute-fees" },
+          { "key": "dispute-alert-fees" },
+          { "key": "transfer-fees" },
+          { "key": "fx-spread" },
+          { "key": "tax-collected" }
+        ]
+      },
+      {
+        "key": "expense",
+        "type": "expense",
+        "children": [
+          { "key": "refunds-absorbed" },
+          { "key": "dispute-losses" },
+          { "key": "airdrops" },
+          { "key": "resolution-credits" },
+          { "key": "tax-remitted" },
+          { "key": "clawback-costs" }
+        ]
+      }
+    ]
+  },
+  "ledgerEntries": {
+    "types": [
+      {
+        "type": "payment_payout",
+        "description": "Buyer pays via PSP, seller gets pending credit, Whop earns processing fee.",
+        "lines": [
+          {
+            "key": "psp_receives_cash",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{gross_amount}}"
+          },
+          {
+            "key": "seller_pending_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "{{gross_amount}} - {{platform_fee}}"
+          },
+          {
+            "key": "platform_fee",
+            "account": { "path": "income/processing-fees" },
+            "amount": "{{platform_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_payout_with_app_fee",
+        "description": "Payment with both processing fee and marketplace application fee credited to parent.",
+        "lines": [
+          {
+            "key": "psp_receives_cash",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{gross_amount}}"
+          },
+          {
+            "key": "seller_pending_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "{{gross_amount}} - {{platform_fee}} - {{app_fee}}"
+          },
+          {
+            "key": "platform_fee",
+            "account": { "path": "income/processing-fees" },
+            "amount": "{{platform_fee}}"
+          },
+          {
+            "key": "parent_app_fee",
+            "account": { "path": "liabilities/parents:{{parent_id}}/pending" },
+            "amount": "{{app_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_payout_with_tax",
+        "description": "Payment with processing fee and sales tax collected.",
+        "lines": [
+          {
+            "key": "psp_receives_cash",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{gross_amount}}"
+          },
+          {
+            "key": "seller_pending_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "{{gross_amount}} - {{platform_fee}} - {{tax_amount}}"
+          },
+          {
+            "key": "platform_fee",
+            "account": { "path": "income/processing-fees" },
+            "amount": "{{platform_fee}}"
+          },
+          {
+            "key": "tax_collected",
+            "account": { "path": "income/tax-collected" },
+            "amount": "{{tax_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_payout_with_affiliate",
+        "description": "Payment with processing fee and affiliate commission.",
+        "lines": [
+          {
+            "key": "psp_receives_cash",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{gross_amount}}"
+          },
+          {
+            "key": "seller_pending_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "{{gross_amount}} - {{platform_fee}} - {{affiliate_commission}}"
+          },
+          {
+            "key": "platform_fee",
+            "account": { "path": "income/processing-fees" },
+            "amount": "{{platform_fee}}"
+          },
+          {
+            "key": "affiliate_commission_credit",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/pending" },
+            "amount": "{{affiliate_commission}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_payout_full",
+        "description": "The most complete payment entry with all possible fee components.",
+        "lines": [
+          {
+            "key": "psp_receives_cash",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{gross_amount}}"
+          },
+          {
+            "key": "seller_pending_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "{{gross_amount}} - {{platform_fee}} - {{tax_amount}} - {{affiliate_commission}} - {{app_fee}}"
+          },
+          {
+            "key": "platform_fee",
+            "account": { "path": "income/processing-fees" },
+            "amount": "{{platform_fee}}"
+          },
+          {
+            "key": "tax_collected",
+            "account": { "path": "income/tax-collected" },
+            "amount": "{{tax_amount}}"
+          },
+          {
+            "key": "affiliate_commission_credit",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/pending" },
+            "amount": "{{affiliate_commission}}"
+          },
+          {
+            "key": "parent_app_fee",
+            "account": { "path": "liabilities/parents:{{parent_id}}/pending" },
+            "amount": "{{app_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "finalize_seller_pending",
+        "description": "PSP settlement arrives — move seller funds from pending to available.",
+        "lines": [
+          {
+            "key": "clear_pending",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/pending" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "credit_available",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ]
+      },
+      {
+        "type": "finalize_affiliate_pending",
+        "description": "Move affiliate funds from pending to available.",
+        "lines": [
+          {
+            "key": "clear_pending",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/pending" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "credit_available",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ]
+      },
+      {
+        "type": "finalize_parent_pending",
+        "description": "Move parent platform funds from pending to available.",
+        "lines": [
+          {
+            "key": "clear_pending",
+            "account": { "path": "liabilities/parents:{{parent_id}}/pending" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "credit_available",
+            "account": { "path": "liabilities/parents:{{parent_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ]
+      },
+      {
+        "type": "psp_settlement",
+        "description": "PSP settles accumulated funds into the FBO account (bulk daily settlement).",
+        "lines": [
+          {
+            "key": "psp_debit",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "-{{settlement_amount}}"
+          },
+          {
+            "key": "fbo_credit",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{settlement_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_dispute",
+        "description": "Dispute opened — dock seller for dispute amount and fee, return cash to PSP.",
+        "lines": [
+          {
+            "key": "seller_docked_dispute",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{dispute_amount}}"
+          },
+          {
+            "key": "psp_cash_returned",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "-{{dispute_amount}}"
+          },
+          {
+            "key": "seller_docked_fee",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{dispute_fee}}"
+          },
+          {
+            "key": "dispute_fee_income",
+            "account": { "path": "income/dispute-fees" },
+            "amount": "{{dispute_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_dispute_reversal",
+        "description": "Dispute won — return funds to seller, PSP re-credits.",
+        "lines": [
+          {
+            "key": "seller_refunded",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{dispute_amount}}"
+          },
+          {
+            "key": "psp_recredited",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{dispute_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_tax_fee_refund",
+        "description": "When a dispute is lost, the tax originally collected is credited back to the seller since the sale is effectively reversed.",
+        "lines": [
+          {
+            "key": "seller_tax_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{tax_amount}}"
+          },
+          {
+            "key": "tax_reversed",
+            "account": { "path": "income/tax-collected" },
+            "amount": "-{{tax_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_tax_fee_refund_reversal",
+        "description": "Dispute won after previously lost — reverse the tax credit.",
+        "lines": [
+          {
+            "key": "seller_tax_debit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{tax_amount}}"
+          },
+          {
+            "key": "tax_recollected",
+            "account": { "path": "income/tax-collected" },
+            "amount": "{{tax_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "dispute_alert_fee",
+        "description": "Chargeblast alert fee charged to seller.",
+        "lines": [
+          {
+            "key": "seller_docked",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{alert_fee}}"
+          },
+          {
+            "key": "alert_fee_income",
+            "account": { "path": "income/dispute-alert-fees" },
+            "amount": "{{alert_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "dispute_hold_rebalance",
+        "description": "Delta-based adjustment to the dispute hold for Splitit/BNPL processors.",
+        "lines": [
+          {
+            "key": "available_adjustment",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{delta}}"
+          },
+          {
+            "key": "hold_adjustment",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/dispute-hold" },
+            "amount": "{{delta}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_refund",
+        "description": "Refund issued — dock seller, return cash to PSP.",
+        "lines": [
+          {
+            "key": "seller_docked",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{refund_amount}}"
+          },
+          {
+            "key": "psp_cash_returned",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "-{{refund_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "payment_refund_reversal",
+        "description": "Failed/canceled refund — restore seller balance and PSP.",
+        "lines": [
+          {
+            "key": "seller_restored",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{refund_amount}}"
+          },
+          {
+            "key": "psp_recredited",
+            "account": { "path": "assets/psp-settlements:{{psp}}" },
+            "amount": "{{refund_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "refund_tax_credit",
+        "description": "Proportional tax returned to seller when a refund is issued.",
+        "lines": [
+          {
+            "key": "seller_tax_credit",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{tax_refund_amount}}"
+          },
+          {
+            "key": "tax_reversed",
+            "account": { "path": "income/tax-collected" },
+            "amount": "-{{tax_refund_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "affiliate_payout",
+        "description": "Pay affiliate commission from seller balance.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{commission}}"
+          },
+          {
+            "key": "affiliate_credited",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/available" },
+            "amount": "{{commission}}"
+          }
+        ]
+      },
+      {
+        "type": "affiliate_payout_reversal",
+        "description": "Reverse affiliate commission (on dispute/refund).",
+        "lines": [
+          {
+            "key": "affiliate_debited",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/available" },
+            "amount": "-{{commission}}"
+          },
+          {
+            "key": "seller_credited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{commission}}"
+          }
+        ]
+      },
+      {
+        "type": "revshare_payout",
+        "description": "Revenue share payout — percentage of seller revenue to affiliate.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{revshare_amount}}"
+          },
+          {
+            "key": "affiliate_credited",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/available" },
+            "amount": "{{revshare_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "revshare_payout_reversal",
+        "description": "Reverse revenue share payout.",
+        "lines": [
+          {
+            "key": "affiliate_debited",
+            "account": { "path": "liabilities/affiliates:{{affiliate_id}}/available" },
+            "amount": "-{{revshare_amount}}"
+          },
+          {
+            "key": "seller_credited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{revshare_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "withdrawal",
+        "description": "Seller withdraws to bank — debit available, cash leaves FBO.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{withdrawal_amount}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{withdrawal_amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_inclusive_fee",
+        "description": "Withdrawal with fee deducted from amount. Payout = amount - fee.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{withdrawal_amount}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{withdrawal_amount}} + {{withdrawal_fee}}"
+          },
+          {
+            "key": "fee_income",
+            "account": { "path": "income/withdrawal-fees" },
+            "amount": "{{withdrawal_fee}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_exclusive_fee",
+        "description": "Withdrawal with fee added on top. Total debit = amount + fee.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{withdrawal_amount}} - {{instant_fee}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{withdrawal_amount}}"
+          },
+          {
+            "key": "fee_income",
+            "account": { "path": "income/instant-payout-fees" },
+            "amount": "{{instant_fee}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_with_markup",
+        "description": "Marketplace child withdrawal with parent markup fee.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{withdrawal_amount}} - {{markup_fee}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{withdrawal_amount}} + {{withdrawal_fee}}"
+          },
+          {
+            "key": "fee_income",
+            "account": { "path": "income/withdrawal-fees" },
+            "amount": "{{withdrawal_fee}}"
+          },
+          {
+            "key": "parent_markup",
+            "account": { "path": "liabilities/parents:{{parent_id}}/available" },
+            "amount": "{{markup_fee}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_parent_covered_fee",
+        "description": "Parent pays the withdrawal fee instead of the child.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{withdrawal_amount}}"
+          },
+          {
+            "key": "parent_debited",
+            "account": { "path": "liabilities/parents:{{parent_id}}/available" },
+            "amount": "-{{withdrawal_fee}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{withdrawal_amount}}"
+          },
+          {
+            "key": "fee_income",
+            "account": { "path": "income/withdrawal-fees" },
+            "amount": "{{withdrawal_fee}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/parents:{{parent_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_reversal",
+        "description": "Withdrawal denied/canceled — restore seller balance and FBO.",
+        "lines": [
+          {
+            "key": "seller_restored",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{withdrawal_amount}}"
+          },
+          {
+            "key": "fbo_restored",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{withdrawal_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_fee_reversal",
+        "description": "Reverse a withdrawal fee.",
+        "lines": [
+          {
+            "key": "seller_restored",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{fee_amount}}"
+          },
+          {
+            "key": "fee_reversed",
+            "account": { "path": "income/withdrawal-fees" },
+            "amount": "-{{fee_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "withdrawal_markup_fee_reversal",
+        "description": "Reverse a withdrawal markup fee.",
+        "lines": [
+          {
+            "key": "seller_restored",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{markup_fee}}"
+          },
+          {
+            "key": "parent_reversed",
+            "account": { "path": "liabilities/parents:{{parent_id}}/available" },
+            "amount": "-{{markup_fee}}"
+          }
+        ]
+      },
+      {
+        "type": "redock",
+        "description": "Bank returned funds from a completed withdrawal. Restore seller balance and FBO.",
+        "lines": [
+          {
+            "key": "seller_restored",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{redock_amount}}"
+          },
+          {
+            "key": "fbo_restored",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{redock_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "balance_reservation",
+        "description": "Lock funds in reserve.",
+        "lines": [
+          {
+            "key": "debit_available",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{reserve_amount}}"
+          },
+          {
+            "key": "credit_reserved",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/reserved" },
+            "amount": "{{reserve_amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "balance_reservation_reversal",
+        "description": "Release reserve back to available.",
+        "lines": [
+          {
+            "key": "debit_reserved",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/reserved" },
+            "amount": "-{{reserve_amount}}"
+          },
+          {
+            "key": "credit_available",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{reserve_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "inner_platform_transfer",
+        "description": "Move funds between two seller accounts.",
+        "lines": [
+          {
+            "key": "from_seller",
+            "account": { "path": "liabilities/sellers:{{from_seller}}/available" },
+            "amount": "-{{transfer_amount}}"
+          },
+          {
+            "key": "to_seller",
+            "account": { "path": "liabilities/sellers:{{to_seller}}/available" },
+            "amount": "{{transfer_amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{from_seller}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "inner_platform_transfer_with_fee",
+        "description": "Move funds between two seller accounts with a transfer fee.",
+        "lines": [
+          {
+            "key": "from_seller",
+            "account": { "path": "liabilities/sellers:{{from_seller}}/available" },
+            "amount": "-{{transfer_amount}} - {{transfer_fee}}"
+          },
+          {
+            "key": "to_seller",
+            "account": { "path": "liabilities/sellers:{{to_seller}}/available" },
+            "amount": "{{transfer_amount}}"
+          },
+          {
+            "key": "fee_income",
+            "account": { "path": "income/transfer-fees" },
+            "amount": "{{transfer_fee}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{from_seller}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "platform_balance_payment",
+        "description": "Buyer pays using their Whop balance. Immediate debit on buyer, cash leaves FBO.",
+        "lines": [
+          {
+            "key": "buyer_debited",
+            "account": { "path": "liabilities/buyers:{{buyer_id}}/available" },
+            "amount": "-{{payment_amount}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{payment_amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/buyers:{{buyer_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "platform_balance_payment_refund",
+        "description": "Refund a platform balance payment back to buyer. Cash returns to FBO.",
+        "lines": [
+          {
+            "key": "buyer_credited",
+            "account": { "path": "liabilities/buyers:{{buyer_id}}/available" },
+            "amount": "{{refund_amount}}"
+          },
+          {
+            "key": "fbo_cash_in",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{refund_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "pool_fund",
+        "description": "Transfer funds from seller to pool account.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "pool_credited",
+            "account": { "path": "liabilities/pool-accounts:{{pool_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "pool_payout",
+        "description": "Pool pays out to recipient seller.",
+        "lines": [
+          {
+            "key": "pool_debited",
+            "account": { "path": "liabilities/pool-accounts:{{pool_id}}/available" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "recipient_credited",
+            "account": { "path": "liabilities/sellers:{{recipient_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ]
+      },
+      {
+        "type": "pool_return",
+        "description": "Return pool funds back to original seller.",
+        "lines": [
+          {
+            "key": "pool_debited",
+            "account": { "path": "liabilities/pool-accounts:{{pool_id}}/available" },
+            "amount": "-{{amount}}"
+          },
+          {
+            "key": "seller_credited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{amount}}"
+          }
+        ]
+      },
+      {
+        "type": "airdrop",
+        "description": "Platform-funded credit to seller.",
+        "lines": [
+          {
+            "key": "treasury_out",
+            "account": { "path": "assets/platform-treasury" },
+            "amount": "-{{airdrop_amount}}"
+          },
+          {
+            "key": "fbo_in",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{airdrop_amount}}"
+          },
+          {
+            "key": "seller_credited",
+            "account": { "path": "liabilities/sellers:{{recipient_id}}/available" },
+            "amount": "{{airdrop_amount}}"
+          },
+          {
+            "key": "expense_recorded",
+            "account": { "path": "expense/airdrops" },
+            "amount": "{{airdrop_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "airdrop_link_create",
+        "description": "User-funded airdrop link creation. Parks funds in pool escrow.",
+        "lines": [
+          {
+            "key": "sender_debited",
+            "account": { "path": "liabilities/sellers:{{sender_id}}/available" },
+            "amount": "-{{total_amount}}"
+          },
+          {
+            "key": "escrow_credited",
+            "account": { "path": "liabilities/pool-accounts:{{link_id}}/available" },
+            "amount": "{{total_amount}}"
+          }
+        ],
+        "conditions": [
+          {
+            "account": { "path": "liabilities/sellers:{{sender_id}}/available" },
+            "postcondition": { "ownBalance": { "gte": "0" } }
+          }
+        ]
+      },
+      {
+        "type": "airdrop_link_claim",
+        "description": "Recipient claims funds from airdrop link escrow.",
+        "lines": [
+          {
+            "key": "escrow_debited",
+            "account": { "path": "liabilities/pool-accounts:{{link_id}}/available" },
+            "amount": "-{{claim_amount}}"
+          },
+          {
+            "key": "recipient_credited",
+            "account": { "path": "liabilities/sellers:{{recipient_id}}/available" },
+            "amount": "{{claim_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "airdrop_link_return",
+        "description": "Return unclaimed airdrop link funds from escrow to sender.",
+        "lines": [
+          {
+            "key": "escrow_debited",
+            "account": { "path": "liabilities/pool-accounts:{{link_id}}/available" },
+            "amount": "-{{return_amount}}"
+          },
+          {
+            "key": "sender_credited",
+            "account": { "path": "liabilities/sellers:{{sender_id}}/available" },
+            "amount": "{{return_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "resolution_center_credit",
+        "description": "Platform-funded credit to buyer for dispute resolution.",
+        "lines": [
+          {
+            "key": "treasury_out",
+            "account": { "path": "assets/platform-treasury" },
+            "amount": "-{{credit_amount}}"
+          },
+          {
+            "key": "fbo_in",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{credit_amount}}"
+          },
+          {
+            "key": "buyer_credited",
+            "account": { "path": "liabilities/buyers:{{buyer_id}}/available" },
+            "amount": "{{credit_amount}}"
+          },
+          {
+            "key": "expense_recorded",
+            "account": { "path": "expense/resolution-credits" },
+            "amount": "{{credit_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "clawback",
+        "description": "Recover funds from seller's bank. Seller balance and FBO increase.",
+        "lines": [
+          {
+            "key": "seller_credited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "{{clawback_amount}}"
+          },
+          {
+            "key": "fbo_cash_in",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "{{clawback_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "clawback_reversal",
+        "description": "Clawback denied — reverse the recovery.",
+        "lines": [
+          {
+            "key": "seller_debited",
+            "account": { "path": "liabilities/sellers:{{seller_id}}/available" },
+            "amount": "-{{clawback_amount}}"
+          },
+          {
+            "key": "fbo_cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{clawback_amount}}"
+          }
+        ]
+      },
+      {
+        "type": "sales_tax_remittance",
+        "description": "Whop remits collected sales tax to authorities.",
+        "lines": [
+          {
+            "key": "tax_derecognized",
+            "account": { "path": "income/tax-collected" },
+            "amount": "-{{remittance_amount}}"
+          },
+          {
+            "key": "cash_out",
+            "account": { "path": "assets/fbo-account" },
+            "amount": "-{{remittance_amount}}"
+          }
+        ]
+      }
+    ]
+  }
+}
